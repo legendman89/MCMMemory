@@ -86,6 +86,38 @@ namespace MCMMemory
         return script.MatchesLabel(a_action.optionIndex, a_action.optionLabel, a_action.rowLabel);
     }
 
+    bool Restore::ResolveMovedControl(RestoreAction& a_action) const
+    {
+        if ((a_action.controlType != ControlType::Keymap && a_action.type != RestoreActionType::RequestInputDialogData) || a_action.command || a_action.stateName.empty()) {
+            return false;
+        }
+
+        const auto& mcm = restoreMCMs[a_action.mcmIndex];
+        MCMScript script(mcm.mcmScript);
+        if (!script.IsPageLoaded(a_action.pageName, a_action.pageIndex)) {
+            return false;
+        }
+
+        // A remap can add label rows and shift later keybindings and inputs on the same page.
+        MCMControl control;
+        control.type = a_action.controlType;
+        control.stateName = a_action.stateName;
+        const int previousIndex = a_action.optionIndex;
+        const auto index = script.FindControlIndex(control, previousIndex);
+        if (!index || *index == previousIndex) {
+            return false;
+        }
+
+        a_action.optionIndex = *index;
+        if (!IsActionValid(a_action)) {
+            a_action.optionIndex = previousIndex;
+            return false;
+        }
+
+        logger::debug("Resolved moved {} '{}' in '{}' on page '{}' from option {} to {}", a_action.controlType == ControlType::Keymap ? "keymap" : "input", a_action.stateName, mcm.identity.modID, a_action.pageName, previousIndex, *index);
+        return true;
+    }
+
     bool Restore::IsActionPageReady(const RestoreAction& a_action) const
     {
         if (a_action.mcmIndex >= restoreMCMs.size()) {

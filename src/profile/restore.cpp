@@ -758,12 +758,17 @@ namespace MCMMemory
         // Some settings need one call to prepare their data and another call to apply the value.
         const bool applyAction = IsRestoreApplyAction(action.type);
         const bool requestAction = action.controlType != ControlType::Unknown && !applyAction;
+        const bool validAction = action.completed || IsActionValid(action) || ResolveMovedControl(action);
         bool directRequestUnneeded{};
         if (requestAction && currentActionIndex + 1 < actions.size()) {
             // A menu used to be excluded here because its value could only 
             // be read from the dialog data. Saving the shown text with the index gives it a
             // value that can be read directly from the page, so the call can be skipped too.
-            const auto& nextAction = actions[currentActionIndex + 1];
+            auto& nextAction = actions[currentActionIndex + 1];
+            if (validAction && action.type == RestoreActionType::RequestInputDialogData && nextAction.type == RestoreActionType::SetInputText) {
+                // Compare and write the same input that the request will open.
+                nextAction.optionIndex = action.optionIndex;
+            }
             const bool readableValue = action.controlType != ControlType::Menu || !nextAction.valueText.empty();
             directRequestUnneeded = nextAction.completed || (readableValue && !IsActionNeeded(nextAction));
         }
@@ -779,7 +784,7 @@ namespace MCMMemory
             ++mcmStats.skippedSettingCount;
             logger::warn("Skipping '{}' because its data request failed", action.DisplayName());
         }
-        else if (!IsActionValid(action)) {
+        else if (!validAction) {
             // A page still being rebuilt reports the wrong control, so wait before giving up.
             if (action.settleChecks < maximumSettleChecks && !IsActionPageReady(action)) {
                 ++action.settleChecks;

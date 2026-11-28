@@ -259,6 +259,8 @@ namespace MCMMemory
 
         bool hasQueuedPage{};
 
+        bool pageHasKeymapChanges{};
+
         bool retryQueued{};
 
         // A skipped confirmation stays incomplete even if the other settings retry successfully.
@@ -375,6 +377,8 @@ namespace MCMMemory
         bool IsActionNeeded(const RestoreAction& a_action) const;
 
         bool IsActionValid(const RestoreAction& a_action) const;
+
+        bool ResolveMovedControl(RestoreAction& a_action) const;
 
         // True when SkyUI has finished building the page this action belongs to.
         bool IsActionPageReady(const RestoreAction& a_action) const;

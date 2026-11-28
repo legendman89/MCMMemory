@@ -32,6 +32,7 @@ namespace MCMMemory
         mcm.queuedPageIndex = a_selection.pageIndex;
         mcm.queuedPageName = a_selection.pageName;
         mcm.hasQueuedPage = true;
+        mcm.pageHasKeymapChanges = false;
     }
 
     void Restore::AddReopenActions(size_t a_mcmIndex)
@@ -213,7 +214,18 @@ namespace MCMMemory
             // on close. Replay that break first before applying the new setting.
             AddReopenActions(mcmIndex);
         }
+
+        auto& mcm = restoreMCMs[mcmIndex];
+        if (a_setting.type == ControlType::Input && mcm.pageHasKeymapChanges) {
+            // Some MCMs only draw a binding label input once the key is assigned.
+            mcm.hasQueuedPage = false;
+        }
+
         AddPageAction(mcmIndex, a_setting.selection);
+        
+        if (a_setting.type == ControlType::Keymap) {
+            mcm.pageHasKeymapChanges = true;
+        }
         if (hasRequest) {
             restoreMCMs[mcmIndex].settingActions.push_back(std::move(requestAction));
         }

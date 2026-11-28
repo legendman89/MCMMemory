@@ -258,9 +258,27 @@ namespace MCMMemory::GUI::FLICK
 
         inline const char* Name() const override { return BEAUTIFUL_NAME; }
 
-        inline void OnOpen() override { Menu::ProfileMenu::GetSingleton()->RefreshProfileNames(); }
+        void OnOpen() override;
+
+        inline void OnClose() override { EndCaptureKeyEdit(); }
+
+        bool OnAsyncInput(const void* a_event) override;
 
         void Draw() override;
+
+    private:
+
+        void DrawCaptureKey();
+
+        void EndCaptureKeyEdit();
+
+        void ApplyCaptureKey();
+
+        std::mutex captureKeyMutex;
+
+        FLK::ManagedHotkey captureHotkey;
+
+        uint32_t savedCaptureScan{};
     };
 
 }

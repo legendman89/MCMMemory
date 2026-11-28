@@ -211,6 +211,8 @@ namespace MCMMemory
 
         bool ShouldSkipCapture(const CaptureRecord& a_record) const;
 
+        static bool AllowsCaptureWithCurrentKeys();
+
         // Saves the current changes to the active profile and clears the pending list.
         bool SaveProfileChanges();
 
@@ -319,6 +321,9 @@ namespace MCMMemory
 
         // Gives each new callback its eventID.
         uint64_t eventCount{};
+
+        // An ignored edit still separates earlier reads and confirmations from newer ones.
+        uint64_t lastSkippedChangeID{};
 
         // Changes whenever a new game starts or another save is loaded.
         uint64_t loadedGameSession{};

@@ -15,6 +15,16 @@ namespace MCMMemory
         Capture::GetSingleton()->RunProfileSave(taskID);
     }
 
+    bool Capture::AllowsCaptureWithCurrentKeys()
+    {
+        const auto& preferences = GetSettings();
+        if (!preferences.skipCaptureWithKey && !preferences.captureOnlyWithKey) {
+            return true;
+        }
+        const bool keyDown = (GetAsyncKeyState(preferences.captureKey) & 0x8000) != 0;
+        return preferences.captureOnlyWithKey == keyDown;
+    }
+
     bool Capture::Install()
     {
         if (installed) {
@@ -64,6 +74,7 @@ namespace MCMMemory
         // To distinguish between MCMs opened in the same game session.
         ++configSession;
         eventCount = 0;
+        lastSkippedChangeID = 0;
         menuOpenedEventID = 0;
         journalMenuOpen = false;
         selection = {};
@@ -192,7 +203,7 @@ namespace MCMMemory
         if (type == EventType::MessageDialogClosed) {
             // SkyUI reports the user's answer before its waiting handler continues.
             for (auto record = records.rbegin(); record != records.rend(); ++record) {
-                if (record->eventID <= menuOpenedEventID || record->type == EventType::ModSelected) {
+                if (record->eventID <= menuOpenedEventID || record->eventID < lastSkippedChangeID || record->type == EventType::ModSelected) {
                     break;
                 }
                 if (IsValueChange(record->type)) {
@@ -204,13 +215,19 @@ namespace MCMMemory
             return RE::BSEventNotifyControl::kContinue;
         }
 
-        if (type == EventType::ModSelected || IsValueChange(type)) {
+        const bool valueChange = IsValueChange(type);
+        const bool skipChange = valueChange && !AllowsCaptureWithCurrentKeys();
+        if (type == EventType::ModSelected || valueChange) {
             // Store older commands first so subsequent settings keep their recorded order.
             CapturePendingCommands();
         }
 
         // Keep the callback data now, then read Scaleform after this callback returns.
         UpdateSelectionFromEvent(type, *a_event);
+        if (skipChange) {
+            lastSkippedChangeID = ++eventCount;
+            return RE::BSEventNotifyControl::kContinue;
+        }
 
         if (type == EventType::ModSelected) {
             // SkyUI holds one open config, so choosing a mod closes the previous one.
@@ -218,11 +235,11 @@ namespace MCMMemory
         }
 
         auto eventID = RecordEvent(type, *a_event);
-        if (IsValueChange(type) && profileSaveTaskQueued) {
+        if (valueChange && profileSaveTaskQueued) {
             DelayProfileSave();
         }
         
-        QueueMenuRead(CaptureRequest{ eventID, loadedGameSession, IsValueChange(type) });
+        QueueMenuRead(CaptureRequest{ eventID, loadedGameSession, valueChange });
 
         return RE::BSEventNotifyControl::kContinue;
     }
@@ -259,7 +276,7 @@ namespace MCMMemory
         if (record->type == EventType::OptionHighlighted || record->type == EventType::MenuSelected || ControlTypeForEvent(record->type) == ControlType::Option) {
             RememberControl(*record);
         }
-        if (record->type == EventType::OptionSelected && record->control) {
+        if (record->type == EventType::OptionSelected && record->control && record->eventID > lastSkippedChangeID) {
             auto activeMCM = MCMRegistry().ReadActiveMCM();
             if (activeMCM && activeMCM->identity.modID == record->selection.identity.modID) {
                 CaptureMCMActivation(*record, MCMScript(activeMCM->mcmScript));

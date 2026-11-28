@@ -2,6 +2,7 @@
 
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
+#include <Windows.h>
 
 #ifdef GetObject
 #undef GetObject

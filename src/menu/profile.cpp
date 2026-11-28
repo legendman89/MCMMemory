@@ -852,7 +852,7 @@ namespace MCMMemory::Menu
         GUI::Spacing();
         GUI::Spacing();
 
-        RenderAutomation();
+        RenderAutomation(RenderCaptureKeyCombo);
 
         GUI::Spacing();
         GUI::Spacing();

@@ -4,6 +4,73 @@
 
 namespace MCMMemory
 {
+    uint32_t GetCaptureScanCode(int a_key)
+    {
+        using Key = RE::BSKeyboardDevice::Key;
+        switch (a_key) {
+            case VK_PAUSE: return Key::kPause;
+            case VK_SNAPSHOT: return Key::kPrintScreen;
+            case VK_NUMLOCK: return Key::kNumLock;
+        }
+        const auto scan = MapVirtualKeyW(a_key, MAPVK_VK_TO_VSC_EX);
+        if (!scan) {
+            return 0;
+        }
+        // DirectInput uses the high bit for extended keys. Some layouts return unprefixed navigation codes.
+        const bool extended = (scan >> 8) == 0xE0 || (a_key >= VK_PRIOR && a_key <= VK_DOWN) || a_key == VK_INSERT || a_key == VK_DELETE;
+        return (scan & 0x7F) | (extended ? 0x80 : 0);
+    }
+
+    std::string GetCaptureKeyName(int a_key)
+    {
+        // Use either side of a modifier, as with the original Ctrl binding.
+        switch (a_key) {
+            case VK_CONTROL: return "Ctrl";
+            case VK_SHIFT: return "Shift";
+            case VK_MENU: return "Alt";
+            case VK_CLEAR: return "Clear";
+            case VK_PAUSE: return "Pause";
+            case VK_SNAPSHOT: return "Print Screen";
+        }
+
+        if (a_key < VK_BACK || a_key > VK_OEM_102 ||
+            (a_key >= VK_LSHIFT && a_key < VK_OEM_1) ||
+            (a_key > VK_OEM_3 && a_key < VK_OEM_4)) {
+            return {};
+        }
+
+        const auto scan = GetCaptureScanCode(a_key);
+        if (!scan) {
+            return {};
+        }
+
+        const bool extended = (scan & 0x80) != 0 || a_key == VK_NUMLOCK;
+        const LONG keyData = ((scan & 0x7F) << 16) | (extended ? 1 << 24 : 0);
+
+        wchar_t name[64]{};
+        const int length = GetKeyNameTextW(keyData, name, static_cast<int>(std::size(name)));
+        if (length <= 0) {
+            return {};
+        }
+
+        auto label = SKSE::stl::utf16_to_utf8(std::wstring_view(name, length)).value_or("");
+        if (a_key == VK_OEM_102 && !label.empty()) {
+            label += " (ISO)";
+        }
+
+        return label;
+    }
+
+    void SetCaptureKey(int a_key)
+    {
+        if (GetSettings().captureKey != a_key) {
+            GetSettings().captureKey = a_key;
+            if (!SettingsStorage::Save()) {
+                logger::error("Could not save the MCM capture key");
+            }
+        }
+    }
+
     bool SettingsStorage::Save()
     {
         nlohmann::json document;
@@ -44,10 +111,24 @@ namespace MCMMemory
 #define READ_SETTING(type, name, defaultValue, ...) JSON::ReadValue(document, #name, settings.name);
             FOREACH_SETTING(READ_SETTING)
 #undef READ_SETTING
+            if (!document.contains("skipCaptureWithKey")) {
+                JSON::ReadValue(document, "skipCaptureWithCtrl", settings.skipCaptureWithKey);
+            }
+            if (!document.contains("captureOnlyWithKey")) {
+                JSON::ReadValue(document, "captureOnlyWithCtrl", settings.captureOnlyWithKey);
+            }
         }
         catch (const std::exception& exception) {
             logger::error("Failed to read settings file {}: {}", ToUTF8(Path()), exception.what());
             return false;
+        }
+
+        // Prefer skipping if a hand edited file enables both modes.
+        if (settings.skipCaptureWithKey) {
+            settings.captureOnlyWithKey = false;
+        }
+        if (GetCaptureKeyName(settings.captureKey).empty()) {
+            settings.captureKey = VK_CONTROL;
         }
 
         auto excluded = settings.autoRestoreExcludedMCMs.begin();

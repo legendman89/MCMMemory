@@ -6,6 +6,13 @@
 
 namespace MCMMemory
 {
+    // Returns an empty name for virtual keys unavailable for capture binding.
+    std::string GetCaptureKeyName(int a_key);
+
+    uint32_t GetCaptureScanCode(int a_key);
+
+    void SetCaptureKey(int a_key);
+
     struct Settings
     {
         // Chooses the profile file used by capture, backup and restore.

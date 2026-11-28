@@ -46,6 +46,9 @@ namespace MCMMemory
 
         // Key dialogs can hide the cursor before the delayed read. Reuse the same earlier highlight.
         for (auto previous = records.rbegin(); previous != records.rend(); ++previous) {
+            if (a_record.eventID > lastSkippedChangeID && previous->eventID < lastSkippedChangeID) {
+                break;
+            }
             if (previous->eventID >= a_record.eventID || previous->selection.modIndex != a_record.selection.modIndex || previous->selection.pageIndex != a_record.selection.pageIndex || previous->selection.optionIndex != a_record.selection.optionIndex) {
                 continue;
             }
@@ -64,7 +67,7 @@ namespace MCMMemory
 
     bool Capture::IsCapturePageCurrent(const CaptureRecord& a_record) const
     {
-        if (selection.modIndex != a_record.selection.modIndex || selection.pageIndex != a_record.selection.pageIndex || selection.pageName != a_record.selection.pageName) {
+        if (a_record.eventID < lastSkippedChangeID || selection.modIndex != a_record.selection.modIndex || selection.pageIndex != a_record.selection.pageIndex || selection.pageName != a_record.selection.pageName) {
             return false;
         }
 
@@ -90,7 +93,7 @@ namespace MCMMemory
             if (previous->eventID >= a_record.eventID) {
                 continue;
             }
-            if (previous->eventID <= menuOpenedEventID || Role(previous->type) == EventRole::Navigation) {
+            if (previous->eventID <= menuOpenedEventID || (a_record.eventID > lastSkippedChangeID && previous->eventID < lastSkippedChangeID) || Role(previous->type) == EventRole::Navigation) {
                 break;
             }
             if (IsValueChange(previous->type)) {

@@ -18,6 +18,10 @@
     FOREACH_HUD_SETTING(SETTING) \
     /* Keeps the profile updated when an MCM setting changes. */ \
     SETTING(bool, autoBackup, true) \
+    /* Filters MCM changes by the selected keyboard key at the time of the edit. */ \
+    SETTING(int, captureKey, VK_CONTROL) \
+    SETTING(bool, skipCaptureWithKey, false) \
+    SETTING(bool, captureOnlyWithKey, false) \
     /* Records the order of automatic backup changes so modified controls can be replayed in that order. */ \
     SETTING(bool, recordActions, true) \
     /* Restores the profile after a new game's MCM registration finishes. */ \

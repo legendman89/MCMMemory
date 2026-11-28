@@ -5,6 +5,7 @@
 #include "menu/frameworks.hpp"
 #include "menu/automation.hpp"
 #include "menu/notifications.hpp"
+#include "settings.hpp"
 
 namespace MCMMemory::Menu
 {
@@ -145,6 +146,73 @@ namespace MCMMemory::GUI::FLICK
         FLK::PopFont();
     }
 
+    void FLICKTool::OnOpen()
+    {
+        Menu::ProfileMenu::GetSingleton()->RefreshProfileNames();
+        std::scoped_lock lock(captureKeyMutex);
+        savedCaptureScan = GetCaptureScanCode(GetSettings().captureKey);
+        captureHotkey.kKey = savedCaptureScan;
+    }
+
+    void FLICKTool::EndCaptureKeyEdit()
+    {
+        std::scoped_lock lock(captureKeyMutex);
+        if (captureHotkey.isBinding) {
+            FLK::AbortManagedHotkey(captureHotkey);
+            captureHotkey.kKey = savedCaptureScan;
+        }
+        else {
+            ApplyCaptureKey();
+        }
+    }
+
+    bool FLICKTool::OnAsyncInput(const void* a_event)
+    {
+        std::scoped_lock lock(captureKeyMutex);
+        return captureHotkey.isBinding && FLK::UpdateManagedHotkey(a_event, captureHotkey);
+    }
+
+    void FLICKTool::ApplyCaptureKey()
+    {
+        if (captureHotkey.isBinding) {
+            return;
+        }
+
+        // Only the keyboard binding belongs to the shared capture setting.
+        captureHotkey.gKey = 0;
+        auto scan = captureHotkey.kKey;
+        if (scan == savedCaptureScan) {
+            return;
+        }
+
+        // The shared keyboard setting accepts either side of a modifier and either Enter key.
+        using Key = RE::BSKeyboardDevice::Key;
+        switch (scan) {
+            case Key::kRightControl: scan = Key::kLeftControl; break;
+            case Key::kRightShift: scan = Key::kLeftShift; break;
+            case Key::kRightAlt: scan = Key::kLeftAlt; break;
+            case Key::kKP_Enter: scan = Key::kEnter; break;
+        }
+        for (int key : Menu::GetCaptureKeyList().codes) {
+            // Clear shares its physical key with numpad 5.
+            if (key != VK_CLEAR && scan && GetCaptureScanCode(key) == scan) {
+                SetCaptureKey(key);
+                savedCaptureScan = scan;
+                break;
+            }
+        }
+        captureHotkey.kKey = savedCaptureScan;
+    }
+
+    void FLICKTool::DrawCaptureKey()
+    {
+        std::scoped_lock lock(captureKeyMutex);
+        FLK::BeginDisabled(FLK::GetInputDevice() == FLK::InputDevice::kGamepad);
+        FLK::DrawManagedHotkey(Trans::Tr("Profile.Automation.CaptureKey").c_str(), captureHotkey, FLK::HotkeyFlags::kNoModifiers);
+        FLK::EndDisabled();
+        ApplyCaptureKey();
+    }
+
     void FLICKTool::Draw()
     {
         FLK::PushStyleColor(ImGuiCol_TextShadow, ImVec4{ 0.0F, 0.0F, 0.0F, 0.0F });
@@ -175,7 +243,7 @@ namespace MCMMemory::GUI::FLICK
                 GUI::Spacing();
                 GUI::Spacing();
 
-                Menu::RenderAutomation();
+                Menu::RenderAutomation(std::bind_front(&FLICKTool::DrawCaptureKey, this));
 
                 GUI::Spacing();
                 GUI::Spacing();
@@ -184,6 +252,9 @@ namespace MCMMemory::GUI::FLICK
                 profileMenu->RenderMCMWindows();
                 
                 FLK::EndTabItem();
+            }
+            else {
+                EndCaptureKeyEdit();
             }
 
             if (FLK::BeginTabItem(Trans::Tr("Menu.Tab.Activity").c_str())) {

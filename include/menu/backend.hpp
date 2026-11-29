@@ -25,6 +25,7 @@
     F(Selectable, bool, (const char*, bool, int, float, float)) \
     F(Combo, bool, (const char*, int*, const char* const*, int)) \
     F(ColoredButton, bool, (const char*, const ButtonColors&, bool, float, float)) \
+    F(IconOnlyButton, bool, (const char*, uint32_t, const Color4&, float)) \
     F(IconButton, bool, (const char*, uint32_t, const ButtonColors&, bool, const char*, float, float)) \
     F(Spacing, void, ()) \
     F(SameLine, void, (float, float)) \
@@ -279,6 +280,12 @@ namespace MCMMemory::GUI
     {
         const auto coloredButton = GetBE().memColoredButton;
         return coloredButton && coloredButton(a_label, a_colors, a_enabled, a_width, a_height);
+    }
+
+    inline bool IconOnlyButton(const char* a_id, uint32_t a_icon, const Color4& a_color, float a_size)
+    {
+        const auto button = GetBE().memIconOnlyButton;
+        return button && button(a_id, a_icon, a_color, a_size);
     }
 
     inline bool IconButton(const char* a_label, uint32_t a_icon, const ButtonColors& a_colors, bool a_enabled, const char* a_id, float a_width = 0.0F, float a_height = 0.0F)

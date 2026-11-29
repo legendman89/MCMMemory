@@ -6,6 +6,7 @@ namespace MCMMemory
 {
     bool Activity::Load()
     {
+        std::lock_guard lock(activityMutex);
         std::error_code error;
         const bool exists = std::filesystem::exists(Path(), error);
         if (error) {
@@ -51,7 +52,6 @@ namespace MCMMemory
             return false;
         }
 
-        std::lock_guard lock(activityMutex);
         entries = std::move(loadedEntries);
         nextID = loadedNextID;
         UpdateNewestEntries();
@@ -85,21 +85,36 @@ namespace MCMMemory
 
     void Activity::Record(ActivityEntry a_entry)
     {
-        std::vector<ActivityEntry> savedEntries;
-        {
-            std::lock_guard lock(activityMutex);
-            a_entry.id = nextID++;
-            entries.push_back(std::move(a_entry));
-            if (entries.size() > maximumEntries) {
-                entries.pop_front();
-            }
-            savedEntries.assign(entries.begin(), entries.end());
-            UpdateNewestEntries();
+        std::lock_guard lock(activityMutex);
+        a_entry.id = nextID++;
+        entries.push_back(std::move(a_entry));
+        if (entries.size() > maximumEntries) {
+            entries.pop_front();
         }
-
-        if (!Save(savedEntries)) {
+        UpdateNewestEntries();
+        if (!Save(entries)) {
             logger::error("Activity history could not be saved");
         }
+    }
+
+    bool Activity::RemoveEntries(uint64_t a_firstID, uint64_t a_lastID)
+    {
+        std::lock_guard lock(activityMutex);
+        std::deque<ActivityEntry> remaining;
+        for (const auto& entry : entries) {
+            if (entry.id < a_firstID || entry.id > a_lastID) {
+                remaining.push_back(entry);
+            }
+        }
+        if (remaining.size() == entries.size()) {
+            return true;
+        }
+        if (!Save(remaining)) {
+            return false;
+        }
+        entries.swap(remaining);
+        UpdateNewestEntries();
+        return true;
     }
 
     void Activity::UpdateNewestEntries()
@@ -109,10 +124,10 @@ namespace MCMMemory
         for (auto entry = entries.rbegin(); entry != entries.rend(); ++entry) {
             updatedEntries->push_back(*entry);
         }
-        newestEntries = std::move(updatedEntries);
+        newestEntries.store(std::move(updatedEntries));
     }
 
-    bool Activity::Save(const std::vector<ActivityEntry>& a_entries) const
+    bool Activity::Save(const std::deque<ActivityEntry>& a_entries) const
     {
         if (!JSON::WriteFile(Path(), ToJson(a_entries))) {
             return false;
@@ -121,7 +136,7 @@ namespace MCMMemory
         return true;
     }
 
-    nlohmann::json Activity::ToJson(const std::vector<ActivityEntry>& a_entries) const
+    nlohmann::json Activity::ToJson(const std::deque<ActivityEntry>& a_entries) const
     {
         nlohmann::json document;
         document["formatVersion"] = 1;

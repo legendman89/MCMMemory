@@ -143,6 +143,22 @@ namespace MCMMemory::GUI::SMF
         return clicked && a_enabled;
     }
 
+    inline bool IconOnlyButton(const char* a_id, uint32_t a_icon, const Color4& a_color, float a_size)
+    {
+        const auto label = std::format("{}###{}", FontAwesome::UnicodeToUtf8(a_icon), a_id);
+        const auto& transparent = Menu::Color::kTransparent;
+        const Menu::Color::ButtonColors colors{ transparent, transparent, transparent, ToColor(a_color) };
+        FontAwesome::PushSolid();
+        ImGuiMCP::PushStyleVar(ImGuiMCP::ImGuiStyleVar_FrameBorderSize, 0.0F);
+        ImGuiMCP::PushStyleVar(ImGuiMCP::ImGuiStyleVar_FramePadding, ImGuiMCP::ImVec2{ 0.0F, 0.0F });
+        Menu::PushButtonColors(colors);
+        const bool clicked = ImGuiMCP::Button(label.c_str(), ImGuiMCP::ImVec2{ a_size, a_size });
+        ImGuiMCP::PopStyleColor(4);
+        ImGuiMCP::PopStyleVar(2);
+        FontAwesome::Pop();
+        return clicked;
+    }
+
     inline bool IconButton(const char* a_label, uint32_t a_icon, const ButtonColors& a_colors, bool a_enabled, const char* a_id, float a_width, float a_height)
     {
         const Menu::Color::ButtonColors colors{ ToColor(a_colors.background), ToColor(a_colors.hover), ToColor(a_colors.active), ToColor(a_colors.text) };

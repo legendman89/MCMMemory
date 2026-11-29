@@ -473,48 +473,8 @@ namespace MCMMemory::Menu
 
     bool ProfileMenu::RenderConfirmWindow(ConfirmWindow& a_window, std::string_view a_id, std::string_view a_titleKey, const std::string& a_message)
     {
-        if (!a_window.open) {
-            return false;
-        }
-
-        bool confirmed{};
-        const auto title = std::format("{}###{}", Trans::Tr(a_titleKey), a_id);
-        const float messageWidth = GUI::MeasureText(a_message.c_str()).width;
-        const float windowWidth = std::max(520.0F, messageWidth + 80.0F);
-        if (GUI::BeginWindow(title.c_str(), std::addressof(a_window.open), windowWidth, 170.0F, true)) {
-            GUI::CenterNextItem(messageWidth);
-            GUI::TextUnformatted(a_message.c_str());
-            GUI::Spacing();
-
-            const bool operationRunning = Backup::GetSingleton()->GetStatus() != OperationStatus::Idle || Restore::GetSingleton()->GetStatus() != OperationStatus::Idle;
-            const auto yesLabel = Trans::Tr("Common.Action.Yes");
-            const auto cancelLabel = Trans::Tr("Common.Action.Cancel");
-            const auto yesSize = MeasureCTAButton(yesLabel.c_str());
-            const auto cancelSize = MeasureCTAButton(cancelLabel.c_str());
-            const float buttonWidth = std::max(yesSize.x, cancelSize.x);
-            const float buttonHeight = std::max(yesSize.y, cancelSize.y);
-            const auto actualYesSize = GUI::MeasureButton(yesLabel.c_str(), buttonWidth, buttonHeight);
-            const auto actualCancelSize = GUI::MeasureButton(cancelLabel.c_str(), buttonWidth, buttonHeight);
-            constexpr float buttonSpacing{ 14.0F };
-            GUI::CenterNextItem(actualYesSize.width + actualCancelSize.width + buttonSpacing);
-            confirmed = CTAButton(yesLabel.c_str(), !operationRunning, Color::kCancelButtonColors, GUI::ImVec2{ buttonWidth, buttonHeight });
-
-            GUI::SameLine(0.0F, buttonSpacing);
-
-            if (CTAButton(cancelLabel.c_str(), true, Color::kNeutralButtonColors, GUI::ImVec2{ buttonWidth, buttonHeight })) {
-                a_window.open = false;
-            }
-
-            // The caller sets this after the prompt is drawn, so a failure shows on the next frame.
-            if (!a_window.error.empty()) {
-                GUI::Spacing();
-                GUI::TextWrapped("%s", Trans::Tr(a_window.error).c_str());
-            }
-
-            GUI::Spacing();
-        }
-        GUI::EndWindow();
-        return confirmed;
+        const bool operationRunning = Backup::GetSingleton()->GetStatus() != OperationStatus::Idle || Restore::GetSingleton()->GetStatus() != OperationStatus::Idle;
+        return a_window.Render(a_id, a_titleKey, a_message, !operationRunning);
     }
 
     void ProfileMenu::RenderForgetMCMsWindow()

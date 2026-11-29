@@ -1,6 +1,7 @@
 #include "menu/activity_defs.hpp"
 #include "menu/activity.hpp"
 #include "menu/menu.hpp"
+#include "menu/icons.hpp"
 #include "menu/translate.hpp"
 #include "utils/helper.hpp"
 
@@ -95,7 +96,17 @@ namespace MCMMemory::Menu
 
     void ActivityMenu::Render()
     {
-        const auto entries = Activity::GetSingleton()->ReadEntries();
+        auto entries = Activity::GetSingleton()->ReadEntries();
+        if (RenderClearHistory(*entries)) {
+            entries = Activity::GetSingleton()->ReadEntries();
+        }
+
+        if (deleteFailed) {
+            GUI::TextWrapped("%s", Trans::Tr("Activity.Delete.Failed").c_str());
+        }
+
+        GUI::Spacing();
+
         if (entries->empty()) {
             GUI::TextUnformatted(Trans::Tr("Activity.Empty").c_str());
             return;
@@ -104,8 +115,9 @@ namespace MCMMemory::Menu
         const auto flags = GUI::ImGuiTableFlags_RowBg | GUI::ImGuiTableFlags_BordersInnerH | GUI::ImGuiTableFlags_Resizable | GUI::ImGuiTableFlags_ScrollY;
         if (GUI::BeginTable("MCM Memory Activity", 2, flags, GUI::ImVec2(0.0F, std::max(GUI::GetFrameHeightWithSpacing() * 2.0F, GUI::GetAvailableHeight())))) {
 
+            const float deleteButtonSize = GUI::GetFrameHeight();
             GUI::TableSetupColumn(Trans::Tr("Activity.Column.Result").c_str(), GUI::ImGuiTableColumnFlags_WidthStretch);
-            GUI::TableSetupColumn(Trans::Tr("Activity.Column.When").c_str(), GUI::ImGuiTableColumnFlags_WidthFixed, 180.0F);
+            GUI::TableSetupColumn(Trans::Tr("Activity.Column.When").c_str(), GUI::ImGuiTableColumnFlags_WidthFixed, 180.0F + deleteButtonSize);
 
             GUI::TableHeadersRow();
 
@@ -116,23 +128,90 @@ namespace MCMMemory::Menu
                 GUI::TableNextRow();
                 GUI::TableSetColumnIndex(0);
 
+                const auto relativeTime = FormatRelativeTime(entry);
+                const auto timeSize = GUI::MeasureText(relativeTime.c_str());
+                const float rowTop = GUI::GetCursorPosY();
+                const float textY = rowTop + std::max(0.0F, (deleteButtonSize - timeSize.height) * 0.5F);
+                GUI::SetCursorPosY(textY);
                 GUI::PushID(id.c_str());
-                if (GUI::Selectable(summary.c_str(), selectedID == entry.id, GUI::ImGuiSelectableFlags_SpanAllColumns)) {
+                if (GUI::Selectable(summary.c_str(), selectedID == entry.id)) {
                     selectedID = entry.id;
                     detailsOpen = true;
                 }
                 GUI::WrappedTooltip(Trans::Tr("Activity.Entry.Tooltip").c_str());
-                GUI::PopID();
 
                 GUI::TableSetColumnIndex(1);
 
-                const auto relativeTime = FormatRelativeTime(entry);
+                const float timeWidth = std::max(0.0F, GUI::GetAvailableWidth() - deleteButtonSize);
+                const float deleteButtonX = GUI::GetCursorPosX() + timeWidth;
+                GUI::SetCursorPosY(textY);
                 GUI::TextUnformatted(relativeTime.c_str());
+
+                if (timeSize.width < timeWidth) {
+                    GUI::SameLine(0.0F, 0.0F);
+                    GUI::SetCursorPosY(rowTop);
+                }
+
+                GUI::SetCursorPosX(deleteButtonX);
+
+                if (GUI::IconOnlyButton("##DeleteEntry", Icons::kCancel, Color::kDeleteIcon, deleteButtonSize)) {
+                    deleteFailed = !RemoveEntries(entry.id, entry.id);
+                }
+                GUI::WrappedTooltip(Trans::Tr("Activity.Delete.Tooltip").c_str());
+
+                GUI::PopID();
             }
             GUI::EndTable();
         }
 
         RenderDetails(*entries);
+    }
+
+    bool ActivityMenu::RenderClearHistory(const std::vector<ActivityEntry>& a_entries)
+    {
+        if (CTAButton(Trans::Tr("Activity.Clear.Title").c_str(), !clearWindow.open && !a_entries.empty(), Color::kCancelButtonColors)) {
+            clearThroughID = a_entries.front().id;
+            clearWindow.error.clear();
+            clearWindow.open = true;
+        }
+        if (!clearWindow.open) {
+            return false;
+        }
+
+        // Limit the confirmation to entries present when the player clicked Clear messages.
+        size_t count{};
+        for (const auto& entry : a_entries) {
+            if (entry.id <= clearThroughID) {
+                ++count;
+            }
+        }
+        if (count == 0) {
+            clearWindow.open = false;
+            return false;
+        }
+
+        const auto prompt = count == 1 ? Trans::Tr("Activity.Clear.PromptOne") : Trans::Format("Activity.Clear.Prompt", count);
+        if (clearWindow.Render("Clear MCM Memory Activity", "Activity.Clear.Title", prompt, true)) {
+            if (RemoveEntries(0, clearThroughID)) {
+                clearWindow.open = false;
+                deleteFailed = false;
+                return true;
+            }
+            clearWindow.error = "Activity.Delete.Failed";
+        }
+        return false;
+    }
+
+    bool ActivityMenu::RemoveEntries(uint64_t a_firstID, uint64_t a_lastID)
+    {
+        if (!Activity::GetSingleton()->RemoveEntries(a_firstID, a_lastID)) {
+            return false;
+        }
+        if (selectedID >= a_firstID && selectedID <= a_lastID) {
+            selectedID = 0;
+            detailsOpen = false;
+        }
+        return true;
     }
 
     void ActivityMenu::RenderDetails(const std::vector<ActivityEntry>& a_entries)

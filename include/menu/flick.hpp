@@ -187,6 +187,17 @@ namespace MCMMemory::GUI::FLICK
         return clicked && a_enabled;
     }
 
+    inline bool IconOnlyButton(const char* a_id, uint32_t a_icon, const Color4& a_color, float a_size)
+    {
+        const auto glyph = ToUTF8(std::u32string(1, static_cast<char32_t>(a_icon)));
+        const auto origin = FLK::GetCursorScreenPos();
+        const auto textSize = FLK::CalcTextSize(glyph.c_str());
+        FLK::SetCursorScreenPos({ origin.x + (a_size - textSize.x) * 0.5F, origin.y + (a_size - textSize.y) * 0.5F });
+        FLK::TextColored(ToColor(a_color), "%s", glyph.c_str());
+        FLK::SetCursorScreenPos(origin);
+        return FLK::InvisibleButton(a_id, { a_size, a_size }, ImGuiButtonFlags_EnableNav);
+    }
+
     inline bool IconButton(const char* a_label, uint32_t a_icon, const ButtonColors& a_colors, bool a_enabled, const char* a_id, float a_width, float a_height)
     {
         const auto iconText = ToUTF8(std::u32string(1, static_cast<char32_t>(a_icon)));

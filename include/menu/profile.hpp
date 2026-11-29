@@ -1,10 +1,11 @@
 #pragma once
 
-#include "utils/time.hpp"
 #include "plugin.hpp"
+#include "utils/time.hpp"
 #include "menu/pages.hpp"
 #include "mcm/mcm_calls.hpp"
 #include "mcm/mcm_support.hpp"
+#include "menu/confirm_window.hpp"
 #include "profile/types.hpp"
 #include "profile/profiles.hpp"
 
@@ -76,15 +77,6 @@ namespace MCMMemory::Menu
         bool open{};
 
         bool duplicate{};
-    };
-
-    // Shared state for the yes or cancel prompts.
-    struct ConfirmWindow
-    {
-        // Holds a translation key, not the finished text.
-        std::string error;
-
-        bool open{};
     };
 
     struct DeleteProfileWindow : ConfirmWindow

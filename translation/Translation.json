@@ -134,6 +134,11 @@
      ============================================================ */
 
   "Activity.Empty": "No activity yet.",
+  "Activity.Delete.Tooltip": "Delete this activity entry.",
+  "Activity.Delete.Failed": "Could not save the updated activity history. Please try again.",
+  "Activity.Clear.Title": "Clear messages",
+  "Activity.Clear.PromptOne": "Send 1 activity message to oblivion?",
+  "Activity.Clear.Prompt": "Send {0} activity messages to oblivion?",
   "Activity.Entry.Tooltip": "Open the per-MCM results for this operation.",
   "Activity.Details.Title": "Activity Details",
   "Activity.Details.Empty": "No per-mod results were recorded.",

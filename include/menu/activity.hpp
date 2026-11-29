@@ -1,5 +1,6 @@
 #pragma once
 
+#include "menu/confirm_window.hpp"
 #include "profile/activity.hpp"
 
 namespace MCMMemory::Menu
@@ -32,6 +33,10 @@ namespace MCMMemory::Menu
 
         std::string FormatExactTime(const ActivityEntry& a_entry) const;
 
+        bool RenderClearHistory(const std::vector<ActivityEntry>& a_entries);
+
+        bool RemoveEntries(uint64_t a_firstID, uint64_t a_lastID);
+
         void RenderDetails(const std::vector<ActivityEntry>& a_entries);
 
         bool BeginModTable(const ActivityEntry& a_entry, const char* a_id, const ActivityColumn* a_columns, size_t a_columnCount) const;
@@ -46,9 +51,13 @@ namespace MCMMemory::Menu
 
         void RenderRestoreMods(const ActivityEntry& a_entry) const;
 
-        uint64_t selectedID{};
+        ConfirmWindow clearWindow;
+
+        uint64_t selectedID{}, clearThroughID{};
 
         bool detailsOpen{};
+
+        bool deleteFailed{};
     };
 
     inline void __stdcall RenderActivity()

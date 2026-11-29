@@ -83,6 +83,7 @@ namespace MCMMemory::Menu::Color
         { 1.00F, 0.93F, 0.78F, 1.00F }
     };
 
+    inline constexpr GUI::Color4 kDeleteIcon{ 1.00F, 0.22F, 0.22F, 1.00F };
     inline constexpr GUI::ImVec4 kIconHover{ 1.00F, 0.52F, 0.08F, 1.00F };
     inline constexpr GUI::ImVec4 kCountNumber{ 0.90F, 0.70F, 0.30F, 1.00F };
     inline constexpr GUI::ImVec4 kCountText{ 0.72F, 0.74F, 0.78F, 1.00F };

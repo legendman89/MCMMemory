@@ -116,14 +116,15 @@ namespace MCMMemory
 
         bool Load();
 
+        bool RemoveEntries(uint64_t a_firstID, uint64_t a_lastID);
+
         void RecordBackup(OperationMode a_mode, const BackupStats& a_stats, const std::vector<ActivityModResult>& a_mods, OperationResult a_result = OperationResult::Completed);
 
         void RecordRestore(OperationMode a_mode, const RestoreStats& a_stats, const std::vector<ActivityModResult>& a_mods, OperationResult a_result = OperationResult::Completed);
 
         inline std::shared_ptr<const std::vector<ActivityEntry>> ReadEntries() const
         {
-            std::lock_guard lock(activityMutex);
-            return newestEntries;
+            return newestEntries.load();
         }
 
     private:
@@ -137,9 +138,9 @@ namespace MCMMemory
 
         void UpdateNewestEntries();
 
-        bool Save(const std::vector<ActivityEntry>& a_entries) const;
+        bool Save(const std::deque<ActivityEntry>& a_entries) const;
 
-        nlohmann::json ToJson(const std::vector<ActivityEntry>& a_entries) const;
+        nlohmann::json ToJson(const std::deque<ActivityEntry>& a_entries) const;
 
         nlohmann::json ToJson(const BackupStats& a_stats) const;
 
@@ -151,11 +152,11 @@ namespace MCMMemory
 
         bool ReadEntry(const nlohmann::json& a_document, ActivityEntry& a_entry) const;
 
-        mutable std::mutex activityMutex;
+        std::mutex activityMutex;
 
         std::deque<ActivityEntry> entries;
 
-        std::shared_ptr<const std::vector<ActivityEntry>> newestEntries{ std::make_shared<const std::vector<ActivityEntry>>() };
+        std::atomic<std::shared_ptr<const std::vector<ActivityEntry>>> newestEntries{ std::make_shared<const std::vector<ActivityEntry>>() };
 
         uint64_t nextID{ 1 };
 

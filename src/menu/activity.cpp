@@ -117,7 +117,7 @@ namespace MCMMemory::Menu
 
             const float deleteButtonSize = GUI::GetFrameHeight();
             GUI::TableSetupColumn(Trans::Tr("Activity.Column.Result").c_str(), GUI::ImGuiTableColumnFlags_WidthStretch);
-            GUI::TableSetupColumn(Trans::Tr("Activity.Column.When").c_str(), GUI::ImGuiTableColumnFlags_WidthFixed, 180.0F + deleteButtonSize);
+            GUI::TableSetupColumn(Trans::Tr("Activity.Column.When").c_str(), GUI::ImGuiTableColumnFlags_WidthFixed, 190.0F + deleteButtonSize);
 
             GUI::TableHeadersRow();
 
@@ -130,6 +130,9 @@ namespace MCMMemory::Menu
 
                 const auto relativeTime = FormatRelativeTime(entry);
                 const auto timeSize = GUI::MeasureText(relativeTime.c_str());
+                
+                // Move the cursor down to vertically center the text with the delete button, 
+                // which is always the same height as a normal row.
                 const float rowTop = GUI::GetCursorPosY();
                 const float textY = rowTop + std::max(0.0F, (deleteButtonSize - timeSize.height) * 0.5F);
                 GUI::SetCursorPosY(textY);
